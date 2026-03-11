@@ -1,0 +1,2377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Range Breakout Scanner</title>
+    <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f1a;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            background: #1a1a2e;
+            border-bottom: 1px solid #2a2a4a;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 16px; }
+        .header h1 { font-size: 18px; font-weight: 700; }
+        .header-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+
+        .badge {
+            background: #6366f1;
+            color: #fff;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .badge-market {
+            background: #22c55e;
+            color: #fff;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .badge-market.closed { background: #ef4444; }
+
+        .back-btn {
+            padding: 6px 14px;
+            background: #2a2a4a;
+            border: 1px solid #3a3a5c;
+            border-radius: 6px;
+            color: #ccc;
+            font-size: 13px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .back-btn:hover { background: #3a3a5c; color: #fff; }
+
+        .controls-bar {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            padding: 12px 24px;
+            background: #12122a;
+            border-bottom: 1px solid #1a1a2e;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-label {
+            font-size: 12px;
+            color: #888;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .tf-btn {
+            padding: 6px 14px;
+            background: transparent;
+            border: 1px solid #2a2a4a;
+            border-radius: 6px;
+            color: #888;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .tf-btn:hover { color: #ccc; border-color: #3a3a5c; }
+        .tf-btn.active { background: #6366f1; border-color: #6366f1; color: #fff; }
+        .tf-btn.chart-active { background: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+
+        .refresh-info { color: #666; font-size: 12px; margin-left: auto; }
+
+        .stats-row {
+            display: flex;
+            gap: 12px;
+            padding: 16px 24px;
+            overflow-x: auto;
+        }
+
+        .stat-card {
+            background: #1a1a2e;
+            border: 1px solid #2a2a4a;
+            border-radius: 8px;
+            padding: 12px 18px;
+            min-width: 120px;
+        }
+
+        .stat-card .label {
+            font-size: 11px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-card .value { font-size: 20px; font-weight: 700; margin-top: 4px; }
+
+        .green { color: #22c55e; }
+        .red { color: #ef4444; }
+
+        .table-container { padding: 0 24px; overflow-x: auto; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+        thead th {
+            text-align: left;
+            padding: 10px 12px;
+            background: #1a1a2e;
+            color: #888;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #2a2a4a;
+            position: sticky;
+            top: 0;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid #1a1a2e;
+            transition: background 0.15s;
+            cursor: pointer;
+        }
+
+        tbody tr:hover { background: #1a1a2e; }
+        tbody tr.selected { background: #1e1e3a; border-left: 3px solid #6366f1; }
+
+        tbody td {
+            padding: 12px 12px;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 13px;
+        }
+
+        .symbol-col { font-weight: 700; color: #fff; }
+        .price-col { font-weight: 600; }
+
+        .signal-buy {
+            background: rgba(34, 197, 94, 0.15);
+            color: #22c55e;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .signal-sell {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .signal-none { color: #555; font-size: 12px; }
+
+        .chart-panel {
+            background: #1a1a2e;
+            border: 1px solid #2a2a4a;
+            border-radius: 8px;
+            overflow: hidden;
+            display: block;
+        }
+
+        .chart-expand-row td {
+            padding: 0 !important;
+            border: none !important;
+            background: #12122a !important;
+        }
+
+        .chart-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            border-bottom: 1px solid #2a2a4a;
+        }
+
+        .chart-title { font-size: 16px; font-weight: 700; color: #fff; }
+        .chart-subtitle { font-size: 12px; color: #888; margin-left: 12px; }
+
+        .chart-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .chart-close-btn {
+            padding: 4px 12px;
+            background: #2a2a4a;
+            border: 1px solid #3a3a5c;
+            border-radius: 4px;
+            color: #ccc;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .chart-close-btn:hover { background: #3a3a5c; color: #fff; }
+
+        .chart-tf-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 20px;
+            background: #12122a;
+            border-bottom: 1px solid #1a1a2e;
+        }
+
+        .range-info-bar {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 8px 20px;
+            background: #12122a;
+            font-size: 12px;
+            color: #888;
+        }
+
+        .range-info-bar .ri-label {
+            font-weight: 700;
+            color: #6366f1;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .range-info-bar .ri-high { color: #22c55e; }
+        .range-info-bar .ri-low { color: #ef4444; }
+
+        #chartArea { width: 100%; height: 450px; position: relative; }
+
+        #chartOHLCLegend {
+            position: absolute;
+            left: 12px;
+            top: 12px;
+            z-index: 10;
+            font-size: 12px;
+            font-family: monospace;
+            line-height: 18px;
+            color: #ccc;
+            pointer-events: none;
+            background: rgba(26, 26, 46, 0.75);
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        #chartOHLCLegend .ohlc-label { color: #888; }
+        #chartOHLCLegend .ohlc-green { color: #22c55e; }
+        #chartOHLCLegend .ohlc-red { color: #ef4444; }
+
+        .top-gap-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .top-gap-panel .gap-half {
+            width: 100%;
+            background: #16162a;
+            border: 1px solid #2a2a4a;
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+        .top-gap-panel .gap-title {
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .top-gap-panel .gap-title.buy { background: rgba(34,197,94,0.15); color: #22c55e; }
+        .top-gap-panel .gap-title.sell { background: rgba(239,68,68,0.15); color: #ef4444; }
+        .top-gap-panel table { width: 100%; border-collapse: collapse; }
+        .top-gap-panel th {
+            padding: 4px 10px;
+            font-size: 11px;
+            color: #666;
+            text-align: left;
+            border-bottom: 1px solid #2a2a4a;
+        }
+        .top-gap-panel td {
+            padding: 5px 10px;
+            font-size: 12px;
+            border-bottom: 1px solid #1a1a30;
+            cursor: pointer;
+        }
+        .top-gap-panel tr:hover { background: #22224a; }
+        .top-gap-panel .sym-col { color: #e0e0e0; font-weight: 600; }
+
+        .loading-msg {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .error-msg {
+            text-align: center;
+            padding: 20px;
+            color: #f87171;
+            font-size: 13px;
+            background: rgba(239, 68, 68, 0.1);
+            margin: 16px 24px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #6366f1;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .toast {
+            padding: 12px 18px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            min-width: 280px;
+            animation: slideIn 0.3s ease-out;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+
+        .toast-buy {
+            background: rgba(34, 197, 94, 0.2);
+            border: 1px solid rgba(34, 197, 94, 0.4);
+            color: #4ade80;
+        }
+
+        .toast-sell {
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #f87171;
+        }
+
+        .toast-title { font-size: 14px; font-weight: 700; }
+        .toast-detail { font-size: 12px; margin-top: 4px; opacity: 0.8; }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .toast-fade {
+            animation: fadeOut 0.3s ease-in forwards;
+        }
+
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; transform: translateX(50px); }
+        }
+
+        .alert-btn {
+            padding: 6px 14px;
+            border: 1px solid #2a2a4a;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .alert-btn.on { background: #22c55e; border-color: #22c55e; color: #fff; }
+        .alert-btn.off { background: transparent; border-color: #3a3a5c; color: #888; }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.active { display: flex; }
+
+        .modal {
+            background: #1a1a2e;
+            border: 1px solid #2a2a4a;
+            border-radius: 12px;
+            padding: 28px 24px;
+            width: 100%;
+            max-width: 440px;
+            margin: 20px;
+        }
+
+        .modal h2 { font-size: 18px; margin-bottom: 20px; color: #fff; }
+
+        .modal .form-group { margin-bottom: 16px; }
+
+        .modal .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #aaa;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .modal .form-group input {
+            width: 100%;
+            padding: 10px 12px;
+            background: #12122a;
+            border: 1px solid #2a2a4a;
+            border-radius: 6px;
+            color: #e0e0e0;
+            font-size: 14px;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            outline: none;
+        }
+
+        .modal .form-group input:focus { border-color: #6366f1; }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .modal-buttons button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-save { background: #6366f1; color: #fff; }
+        .btn-save:hover { background: #5558e6; }
+        .btn-cancel { background: #2a2a4a; color: #ccc; }
+        .btn-cancel:hover { background: #3a3a5c; }
+        .btn-test { background: #22c55e; color: #fff; }
+        .btn-test:hover { background: #1daa52; }
+
+        .modal-msg {
+            margin-top: 12px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            display: none;
+        }
+
+        .modal-msg.success {
+            display: block;
+            background: rgba(34,197,94,0.15);
+            border: 1px solid rgba(34,197,94,0.3);
+            color: #4ade80;
+        }
+
+        .modal-msg.error {
+            display: block;
+            background: rgba(239,68,68,0.15);
+            border: 1px solid rgba(239,68,68,0.3);
+            color: #f87171;
+        }
+
+        .tg-status {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-left: 6px;
+        }
+
+        .tg-status.connected { background: rgba(34,197,94,0.2); color: #22c55e; }
+        .tg-status.disconnected { background: rgba(239,68,68,0.2); color: #ef4444; }
+
+        .log-modal {
+            background: #1a1a2e;
+            border: 1px solid #2a2a4a;
+            border-radius: 12px;
+            padding: 24px;
+            width: 100%;
+            max-width: 700px;
+            max-height: 80vh;
+            margin: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .log-modal h2 { font-size: 18px; margin-bottom: 16px; color: #fff; }
+
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .log-count { font-size: 13px; color: #888; }
+
+        .log-table-wrap {
+            overflow-y: auto;
+            flex: 1;
+            max-height: 55vh;
+        }
+
+        .log-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .log-table th {
+            text-align: left;
+            padding: 8px 10px;
+            background: #12122a;
+            color: #888;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .log-table td {
+            padding: 7px 10px;
+            border-bottom: 1px solid #1e1e38;
+            color: #ccc;
+        }
+
+        .log-table tr:hover td { background: rgba(99,102,241,0.06); }
+
+        .log-buy { color: #22c55e; font-weight: 700; }
+        .log-sell { color: #ef4444; font-weight: 700; }
+
+        .log-empty {
+            text-align: center;
+            padding: 40px;
+            color: #555;
+            font-size: 14px;
+        }
+
+        /* Watchlist modal */
+        .wl-modal {
+            background: #1a1a2e;
+            border: 1px solid #2a2a4a;
+            border-radius: 12px;
+            padding: 24px;
+            width: 100%;
+            max-width: 520px;
+            max-height: 80vh;
+            margin: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .wl-modal h2 { font-size: 18px; margin-bottom: 12px; color: #fff; }
+
+        .wl-search {
+            width: 100%;
+            padding: 10px 12px;
+            background: #12122a;
+            border: 1px solid #2a2a4a;
+            border-radius: 6px;
+            color: #e0e0e0;
+            font-size: 14px;
+            outline: none;
+            margin-bottom: 12px;
+        }
+
+        .wl-search:focus { border-color: #6366f1; }
+
+        .wl-info {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 8px;
+        }
+
+        .wl-list {
+            overflow-y: auto;
+            flex: 1;
+            max-height: 45vh;
+            border: 1px solid #2a2a4a;
+            border-radius: 6px;
+        }
+
+        .wl-item {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            border-bottom: 1px solid #1e1e38;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+
+        .wl-item:hover { background: rgba(99,102,241,0.08); }
+
+        .wl-item input[type="checkbox"] {
+            margin-right: 10px;
+            accent-color: #6366f1;
+            width: 16px;
+            height: 16px;
+        }
+
+        .wl-item label {
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            color: #e0e0e0;
+        }
+
+        .wl-item.checked { background: rgba(99,102,241,0.1); }
+
+        .wl-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .wl-buttons button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>Stock Range Breakout Scanner</h1>
+            <span class="badge-market" id="marketBadge">LIVE 9:15-3:30</span>
+        </div>
+        <div class="header-right">
+            <button class="back-btn" onclick="openWatchlistModal()">Watchlist<span class="badge" id="wlCount" style="margin-left:6px;background:#6366f1;">30</span></button>
+            <button class="back-btn" onclick="openAlertLog()">Alert Log<span class="badge" id="logCount" style="margin-left:6px;background:#6366f1;display:none;">0</span></button>
+            <button class="back-btn" onclick="openTelegramModal()">Telegram<span class="tg-status disconnected" id="tgStatus">OFF</span></button>
+            <button class="back-btn" onclick="openApiConfigModal()">API Config</button>
+        </div>
+    </div>
+
+    <div class="controls-bar">
+        <div class="control-group">
+            <span class="control-label">Range TF:</span>
+            <button class="tf-btn" data-range="5m" onclick="changeRange('5m')">5m</button>
+            <button class="tf-btn active" data-range="15m" onclick="changeRange('15m')">15m</button>
+            <button class="tf-btn" data-range="30m" onclick="changeRange('30m')">30m</button>
+            <button class="tf-btn" data-range="1h" onclick="changeRange('1h')">1h</button>
+        </div>
+        <button class="alert-btn on" id="alertToggle" onclick="toggleAlerts()">Alerts: ON</button>
+        <button class="alert-btn off" id="resetBtn" onclick="resetEngine()" style="background:#ef4444;border-color:#ef4444;color:#fff;">Reset Engine</button>
+        <span class="refresh-info" id="lastRefresh">Loading...</span>
+    </div>
+
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="label">Watchlist</div>
+            <div class="value" id="totalCount">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Buy Break</div>
+            <div class="value green" id="buyCount">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Sell Break</div>
+            <div class="value red" id="sellCount">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">No Break</div>
+            <div class="value" id="noneCount">0</div>
+        </div>
+    </div>
+
+    <div id="errorMsg" class="error-msg"></div>
+
+    <div class="top-gap-panel">
+        <div class="gap-half">
+            <div class="gap-title buy" style="display:flex;align-items:center;"><span style="flex:1;">TOP<input type="number" id="buyGapCount" value="5" min="1" max="50" style="width:36px;background:#1a1a30;color:#22c55e;border:1px solid #2a2a4a;border-radius:4px;text-align:center;font-size:12px;padding:2px;margin:0 2px;" onchange="changeTopCount('buy', this.value)">BUY GAP</span><button class="alert-btn on" id="buyGapAlertBtn" style="padding:3px 10px;font-size:11px;" onclick="toggleGroupAlert('buyGap')">ON</button></div>
+            <table>
+                <thead><tr>
+                    <th>#</th><th>Symbol</th><th>Price</th><th>Change %</th><th>Prev Close</th>
+                    <th>Range Period</th><th>Range High</th><th>Range Low</th><th>Size</th>
+                    <th>Buy Gap</th><th>Sell Gap</th>
+                    <th>Buy Signal</th><th>Buy Time</th><th>Sell Signal</th><th>Sell Time</th><th>Alert</th>
+                </tr></thead>
+                <tbody id="topBuyTable"><tr><td colspan="16" style="color:#666;text-align:center;padding:8px;">--</td></tr></tbody>
+            </table>
+        </div>
+        <div class="gap-half">
+            <div class="gap-title sell" style="display:flex;align-items:center;"><span style="flex:1;">TOP<input type="number" id="sellGapCount" value="5" min="1" max="50" style="width:36px;background:#1a1a30;color:#ef4444;border:1px solid #2a2a4a;border-radius:4px;text-align:center;font-size:12px;padding:2px;margin:0 2px;" onchange="changeTopCount('sell', this.value)">SELL GAP</span><button class="alert-btn on" id="sellGapAlertBtn" style="padding:3px 10px;font-size:11px;" onclick="toggleGroupAlert('sellGap')">ON</button></div>
+            <table>
+                <thead><tr>
+                    <th>#</th><th>Symbol</th><th>Price</th><th>Change %</th><th>Prev Close</th>
+                    <th>Range Period</th><th>Range High</th><th>Range Low</th><th>Size</th>
+                    <th>Buy Gap</th><th>Sell Gap</th>
+                    <th>Buy Signal</th><th>Buy Time</th><th>Sell Signal</th><th>Sell Time</th><th>Alert</th>
+                </tr></thead>
+                <tbody id="topSellTable"><tr><td colspan="16" style="color:#666;text-align:center;padding:8px;">--</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="topPanelChartSlot" style="padding:0 24px;"></div>
+
+    <div class="table-container">
+        <div class="gap-title" style="background:rgba(99,102,241,0.15);color:#818cf8;padding:8px 12px;font-size:13px;font-weight:600;letter-spacing:0.5px;display:flex;justify-content:space-between;align-items:center;">ALL SYMBOLS <span><button class="alert-btn on" id="allSymAlertBtn" style="padding:3px 10px;font-size:11px;" onclick="toggleGroupAlert('all')">ON</button></span></div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Symbol</th>
+                    <th>Price</th>
+                    <th>Change %</th>
+                    <th>Prev Close</th>
+                    <th>Range Period</th>
+                    <th>Range High</th>
+                    <th>Range Low</th>
+                    <th>Size</th>
+                    <th>Buy Gap</th>
+                    <th>Sell Gap</th>
+                    <th>Buy Signal</th>
+                    <th>Buy Time</th>
+                    <th>Sell Signal</th>
+                    <th>Sell Time</th>
+                    <th>Alert</th>
+                </tr>
+            </thead>
+            <tbody id="stockTable">
+                <tr><td colspan="15" class="loading-msg"><span class="spinner"></span>Fetching range data...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Chart Panel (hidden, moved into table rows dynamically) -->
+    <div id="chartPanelHolder" style="display:none;">
+        <div class="chart-panel" id="chartPanel">
+            <div class="chart-header">
+                <div>
+                    <span class="chart-title" id="chartSymbol">--</span>
+                    <span class="chart-subtitle" id="chartInfo">--</span>
+                </div>
+                <div class="chart-controls">
+                    <button class="chart-close-btn" onclick="autoFitChart()" style="background:#6366f1;border-color:#6366f1;color:#fff;">Auto</button>
+                    <button class="chart-close-btn" onclick="closeChart()">Close</button>
+                </div>
+            </div>
+            <div class="chart-tf-bar">
+                <span class="control-label">Chart TF:</span>
+                <button class="tf-btn chart-active" data-chart="1m" onclick="changeChartTF('1m')">1m</button>
+                <button class="tf-btn" data-chart="3m" onclick="changeChartTF('3m')">3m</button>
+                <button class="tf-btn" data-chart="5m" onclick="changeChartTF('5m')">5m</button>
+                <button class="tf-btn" data-chart="15m" onclick="changeChartTF('15m')">15m</button>
+                <button class="tf-btn" data-chart="30m" onclick="changeChartTF('30m')">30m</button>
+            </div>
+            <div class="range-info-bar" id="rangeInfoBar">
+                <span class="ri-label">Latest Range</span>
+                <span>High: <span class="ri-high" id="chartRangeHigh">--</span></span>
+                <span>Low: <span class="ri-low" id="chartRangeLow">--</span></span>
+                <span>Size: <span id="chartRangeSize">--</span></span>
+                <span>Break: <span id="chartRangeSignal">--</span></span>
+                <span>Prev Close: <span id="chartPrevClose" style="color:#a78bfa">--</span></span>
+                <span>Buy Gap: <span id="chartBuyGap" style="color:#22c55e">--</span></span>
+                <span>Sell Gap: <span id="chartSellGap" style="color:#ef4444">--</span></span>
+            </div>
+            <div id="chartArea">
+                <div id="chartOHLCLegend"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Telegram Config Modal -->
+    <div class="modal-overlay" id="telegramModal">
+        <div class="modal">
+            <h2>Telegram Alerts Setup</h2>
+            <div class="form-group">
+                <label>Bot Token</label>
+                <input type="text" id="tgBotToken" placeholder="Enter bot token">
+            </div>
+            <div class="form-group">
+                <label>Chat ID</label>
+                <input type="text" id="tgChatId" placeholder="Enter chat ID">
+            </div>
+            <div class="modal-buttons">
+                <button class="btn-cancel" onclick="closeTelegramModal()">Cancel</button>
+                <button class="btn-test" onclick="testTelegram()">Test</button>
+                <button class="btn-save" onclick="saveTelegram()">Save & Enable</button>
+            </div>
+            <div class="modal-msg" id="tgMsg"></div>
+        </div>
+    </div>
+
+    <!-- API Config Modal -->
+    <div class="modal-overlay" id="apiConfigModal">
+        <div class="modal">
+            <h2>Zerodha API Configuration</h2>
+            <div class="form-group">
+                <label>Kite API Key</label>
+                <input type="text" id="apiKeyInput" placeholder="Enter your Kite API key">
+            </div>
+            <div class="form-group">
+                <label>Kite API Secret</label>
+                <input type="password" id="apiSecretInput" placeholder="Enter your Kite API secret">
+            </div>
+            <div class="modal-buttons">
+                <button class="btn-cancel" onclick="closeApiConfigModal()">Cancel</button>
+                <button class="btn-save" onclick="saveApiConfig()">Save & Login</button>
+            </div>
+            <div class="modal-msg" id="apiMsg"></div>
+        </div>
+    </div>
+
+    <!-- Alert Log Modal -->
+    <div class="modal-overlay" id="alertLogModal">
+        <div class="log-modal">
+            <div class="log-header">
+                <h2>Alert Log</h2>
+                <div>
+                    <span class="log-count" id="logTotal">0 alerts</span>
+                    <button class="btn-cancel" onclick="clearAlertLog()" style="margin-left:10px;padding:6px 12px;font-size:12px;">Clear</button>
+                    <button class="btn-cancel" onclick="closeAlertLog()" style="margin-left:6px;padding:6px 12px;font-size:12px;">Close</button>
+                </div>
+            </div>
+            <div class="log-table-wrap">
+                <table class="log-table">
+                    <thead>
+                        <tr>
+                            <th>Time (IST)</th>
+                            <th>Symbol</th>
+                            <th>Signal</th>
+                            <th>Price</th>
+                            <th>Range High</th>
+                            <th>Range Low</th>
+                            <th>TF</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alertLogBody">
+                        <tr><td colspan="7" class="log-empty">No alerts yet</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Watchlist Manager Modal -->
+    <div class="modal-overlay" id="watchlistModal">
+        <div class="wl-modal">
+            <h2>Manage Watchlist</h2>
+            <input type="text" class="wl-search" id="wlSearch" placeholder="Search symbols..." oninput="filterWatchlistModal()">
+            <div class="wl-info"><span id="wlSelectedCount">0</span> selected (max 50)</div>
+            <div class="wl-list" id="wlList"></div>
+            <div class="wl-buttons">
+                <button class="btn-cancel" onclick="closeWatchlistModal()">Cancel</button>
+                <button class="btn-save" onclick="saveWatchlist()">Save Watchlist</button>
+            </div>
+            <div class="modal-msg" id="wlMsg"></div>
+        </div>
+    </div>
+
+    <!-- Toast Alert Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Loading overlay -->
+    <div id="loadingOverlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(10,10,26,0.92);z-index:10000;align-items:center;justify-content:center;flex-direction:column;">
+        <div style="text-align:center;max-width:400px;padding:40px;">
+            <!-- circular progress -->
+            <svg id="loadingCircle" width="140" height="140" viewBox="0 0 140 140" style="margin-bottom:24px;">
+                <circle cx="70" cy="70" r="60" fill="none" stroke="#1e1e3a" stroke-width="10"/>
+                <circle id="progressArc" cx="70" cy="70" r="60" fill="none" stroke="#6366f1" stroke-width="10"
+                    stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="377"
+                    transform="rotate(-90 70 70)"/>
+                <text id="progressText" x="70" y="70" text-anchor="middle" dominant-baseline="central"
+                    fill="#fff" font-size="28" font-weight="700">0%</text>
+            </svg>
+            <div id="loadingPhase" style="color:#a5b4fc;font-size:15px;font-weight:600;margin-bottom:8px;">Initializing...</div>
+            <div id="loadingDetail" style="color:#888;font-size:13px;margin-bottom:24px;">Loading range data for 205 symbols</div>
+            <button onclick="dismissLoading()" style="padding:8px 24px;background:transparent;border:1px solid #3a3a5c;color:#aaa;border-radius:8px;cursor:pointer;font-size:13px;">Skip &amp; Browse</button>
+        </div>
+    </div>
+
+    <script>
+        // state
+        var selectedRange = "15m";
+        var selectedChartTF = "1m";
+        var selectedSymbol = null;
+        var prices = {};
+        var rangeSignals = {};
+        var previousSignals = {};
+        var isFirstLoad = true;
+        var alertsEnabled = true;
+        var telegramEnabled = false;
+        var chart = null;
+        var candleSeries = null;
+        var volumeSeries = null;
+        var rangeHighSeries = null;
+        var rangeLowSeries = null;
+
+        // dynamic watchlist (loaded from backend)
+        var SYMBOLS = [];
+        // per-symbol alert state
+        var symbolAlerts = {};
+        // top panel counts (editable)
+        var topBuyCount = 5;
+        var topSellCount = 5;
+        // all available F&O symbols (for watchlist picker)
+        var allFOSymbols = [];
+        // temporary selection in watchlist modal
+        var wlTempSelected = {};
+
+        // loading overlay state
+        var _loadingDismissed = false;
+        var _loadingPollInterval = null;
+
+        function showLoadingOverlay() {
+            _loadingDismissed = false;
+            var overlay = document.getElementById("loadingOverlay");
+            overlay.style.display = "flex";
+            // poll progress every 1 second
+            if (_loadingPollInterval) clearInterval(_loadingPollInterval);
+            _loadingPollInterval = setInterval(pollLoadingProgress, 1000);
+            pollLoadingProgress();
+        }
+
+        function hideLoadingOverlay() {
+            document.getElementById("loadingOverlay").style.display = "none";
+            if (_loadingPollInterval) {
+                clearInterval(_loadingPollInterval);
+                _loadingPollInterval = null;
+            }
+        }
+
+        function dismissLoading() {
+            _loadingDismissed = true;
+            hideLoadingOverlay();
+        }
+
+        function pollLoadingProgress() {
+            fetch("/api/stock-breakout/loading-progress")
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var pct = data.percent || 0;
+                    var phase = data.phase || "idle";
+                    var current = data.current || 0;
+                    var total = data.total || 0;
+
+                    // update circular progress
+                    var arc = document.getElementById("progressArc");
+                    var circumference = 377;
+                    arc.setAttribute("stroke-dashoffset", circumference - (circumference * pct / 100));
+                    document.getElementById("progressText").textContent = pct + "%";
+
+                    // update phase text
+                    var phaseEl = document.getElementById("loadingPhase");
+                    var detailEl = document.getElementById("loadingDetail");
+                    if (phase === "ranges") {
+                        phaseEl.textContent = "Loading Range Data";
+                        detailEl.textContent = "Fetching 15m candles: " + current + " / " + total + " symbols";
+                    } else if (phase === "historical") {
+                        phaseEl.textContent = "Scanning Historical Breakouts";
+                        detailEl.textContent = "Analyzing 1m candles: " + current + " / " + total + " symbols";
+                    } else if (phase === "ready") {
+                        phaseEl.textContent = "Ready!";
+                        detailEl.textContent = "All data loaded. Breakout detection active.";
+                        // auto-hide after a short delay
+                        setTimeout(function() {
+                            if (!_loadingDismissed) hideLoadingOverlay();
+                        }, 800);
+                    }
+
+                    // auto-hide when done
+                    if (data.engine_ready && !_loadingDismissed) {
+                        setTimeout(function() { hideLoadingOverlay(); }, 800);
+                    }
+                })
+                .catch(function() {});
+        }
+
+        // on page load
+        window.addEventListener("load", function() {
+            // check if engine is loading, show overlay if so
+            fetch("/api/stock-breakout/loading-progress")
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (!data.engine_ready) {
+                        showLoadingOverlay();
+                    }
+                })
+                .catch(function() {});
+
+            loadWatchlist();
+            // combined prices + signals update every 2 seconds
+            setInterval(fetchLiveData, 2000);
+            checkTelegramStatus();
+            refreshLogBadge();
+            // tell backend which interval to alert on
+            fetch("/api/stock-breakout/set-alert-interval?interval=" + selectedRange, {method: "POST"})
+                .catch(function() {});
+        });
+
+        // load watchlist from backend first, then start fetching data
+        function loadWatchlist() {
+            fetch("/api/stock-breakout/watchlist")
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    SYMBOLS = data.symbols || [];
+                    // init symbol alerts (default all ON)
+                    for (var i = 0; i < SYMBOLS.length; i++) {
+                        symbolAlerts[SYMBOLS[i]] = true;
+                    }
+                    document.getElementById("wlCount").textContent = SYMBOLS.length;
+                    document.getElementById("totalCount").textContent = SYMBOLS.length;
+                    fetchLiveData();
+                    loadSymbolAlerts();
+                })
+                .catch(function(err) { showError("Watchlist load error: " + err.message); });
+        }
+
+        function fetchLiveData() {
+            fetch("/api/stock-breakout/live-data?range_interval=" + selectedRange)
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.prices) {
+                        prices = data.prices;
+                    }
+                    if (data.signals) {
+                        rangeSignals = data.signals;
+                    }
+
+                    // show engine loading status
+                    var resetBtn = document.getElementById("resetBtn");
+                    if (data.engine_ready === false) {
+                        resetBtn.textContent = "Loading...";
+                        resetBtn.style.background = "#f59e0b";
+                        resetBtn.style.borderColor = "#f59e0b";
+                        resetBtn.disabled = true;
+                    } else {
+                        resetBtn.textContent = "Reset Engine";
+                        resetBtn.style.background = "#ef4444";
+                        resetBtn.style.borderColor = "#ef4444";
+                        resetBtn.disabled = false;
+                    }
+
+                    // only process alerts when engine is ready
+                    if (data.engine_ready !== false && data.signals) {
+                        checkForNewBreakouts(data.signals);
+                    }
+
+                    updateMarketBadge(data.market_open);
+                    renderTable();
+                    updateStats();
+                    updateRefreshTime();
+                    hideError();
+                })
+                .catch(function(err) { showError("Data fetch error: " + err.message); });
+        }
+
+        function updateMarketBadge(isOpen) {
+            var badge = document.getElementById("marketBadge");
+            if (isOpen) {
+                badge.textContent = "LIVE 9:15-3:30";
+                badge.className = "badge-market";
+            } else {
+                badge.textContent = "CLOSED";
+                badge.className = "badge-market closed";
+            }
+        }
+
+        // track which symbols already showed a toast today (symbol -> "buy"/"sell")
+        var alertedToday = {};
+
+        // detect new breakouts for alerts
+        function checkForNewBreakouts(newSignals) {
+            if (isFirstLoad) {
+                // on first load, record existing signals as already alerted (no popup)
+                for (var sym in newSignals) {
+                    var s = newSignals[sym];
+                    if (s && s.buy_signal) alertedToday[sym + ":buy"] = true;
+                    if (s && s.sell_signal) alertedToday[sym + ":sell"] = true;
+                }
+                previousSignals = JSON.parse(JSON.stringify(newSignals));
+                isFirstLoad = false;
+                return;
+            }
+
+            if (!alertsEnabled) {
+                previousSignals = JSON.parse(JSON.stringify(newSignals));
+                return;
+            }
+
+            for (var sym in newSignals) {
+                var newS = newSignals[sym];
+                var oldS = previousSignals[sym];
+
+                if (!newS) continue;
+                if (symbolAlerts[sym] === false) continue;
+
+                // check BUY signal - only toast for LIVE breakouts
+                if (newS.buy_signal && newS.buy_live && !alertedToday[sym + ":buy"]) {
+                    var oldBuy = oldS ? oldS.buy_signal : false;
+                    if (!oldBuy) {
+                        alertedToday[sym + ":buy"] = true;
+                        showToast(sym, {signal: "buy", range_high: newS.range_high, range_low: newS.range_low, buy_time: newS.buy_time, signal_time: newS.buy_time});
+                        refreshLogBadge();
+                    }
+                }
+
+                // check SELL signal - only toast for LIVE breakouts
+                if (newS.sell_signal && newS.sell_live && !alertedToday[sym + ":sell"]) {
+                    var oldSell = oldS ? oldS.sell_signal : false;
+                    if (!oldSell) {
+                        alertedToday[sym + ":sell"] = true;
+                        showToast(sym, {signal: "sell", range_high: newS.range_high, range_low: newS.range_low, sell_time: newS.sell_time, signal_time: newS.sell_time});
+                        refreshLogBadge();
+                    }
+                }
+            }
+            previousSignals = JSON.parse(JSON.stringify(newSignals));
+        }
+
+        function changeRange(interval) {
+            selectedRange = interval;
+            var btns = document.querySelectorAll("[data-range]");
+            for (var i = 0; i < btns.length; i++) {
+                btns[i].classList.remove("active");
+                if (btns[i].getAttribute("data-range") === interval) {
+                    btns[i].classList.add("active");
+                }
+            }
+            fetch("/api/stock-breakout/set-alert-interval?interval=" + interval, {method: "POST"})
+                .catch(function() {});
+            previousSignals = {};
+            alertedToday = {};
+            isFirstLoad = true;
+            fetchLiveData();
+            if (selectedSymbol) loadChart(selectedSymbol);
+        }
+
+        function changeChartTF(tf) {
+            selectedChartTF = tf;
+            var btns = document.querySelectorAll("[data-chart]");
+            for (var i = 0; i < btns.length; i++) {
+                btns[i].classList.remove("chart-active");
+                if (btns[i].getAttribute("data-chart") === tf) {
+                    btns[i].classList.add("chart-active");
+                }
+            }
+            if (selectedSymbol) loadChart(selectedSymbol);
+        }
+
+        function _buildFullRow(sym, rank, source, groupKey) {
+            // build a full-column row for top panel tables
+            var p = prices[sym] || {};
+            var rs = rangeSignals[sym] || {};
+
+            var priceStr = p.last_price ? formatPrice(p.last_price) : "--";
+            var changeStr = "--";
+            var changeClass = "";
+            if (p.change_percent !== undefined && p.change_percent !== 0) {
+                var sign = p.change_percent >= 0 ? "+" : "";
+                changeStr = sign + p.change_percent.toFixed(2) + "%";
+                changeClass = p.change_percent > 0 ? "green" : p.change_percent < 0 ? "red" : "";
+            }
+
+            var prevCloseVal = p.close || 0;
+            var prevCloseStr = prevCloseVal ? formatPrice(prevCloseVal) : "--";
+            var rangeTime = rs.range_time || "--";
+            var highStr = rs.range_high ? formatPrice(rs.range_high) : "--";
+            var lowStr = rs.range_low ? formatPrice(rs.range_low) : "--";
+            var sizeStr = rs.range_size ? formatPrice(rs.range_size) : "--";
+
+            var buyGapStr = "--";
+            var sellGapStr = "--";
+            if (prevCloseVal && rs.range_high) {
+                var buyGapVal = Math.abs(rs.range_high - prevCloseVal);
+                var buyGapPct = (buyGapVal / rs.range_high * 100).toFixed(2);
+                buyGapStr = formatPrice(buyGapVal) + " (" + buyGapPct + "%)";
+            }
+            if (prevCloseVal && rs.range_low) {
+                var sellGapVal = Math.abs(rs.range_low - prevCloseVal);
+                var sellGapPct = (sellGapVal / rs.range_low * 100).toFixed(2);
+                sellGapStr = formatPrice(sellGapVal) + " (" + sellGapPct + "%)";
+            }
+
+            var buyHtml = rs.buy_signal ? '<span class="signal-buy">BUY BREAK</span>' : '<span class="signal-none">--</span>';
+            var buyTimeStr = rs.buy_signal ? (rs.buy_time || "--") : "--";
+            var sellHtml = rs.sell_signal ? '<span class="signal-sell">SELL BREAK</span>' : '<span class="signal-none">--</span>';
+            var sellTimeStr = rs.sell_signal ? (rs.sell_time || "--") : "--";
+
+            // top panel rows show the GROUP heading state (no individual toggle)
+            var groupOn = _groupAlertState[groupKey];
+            var alertBtnClass = groupOn ? "alert-btn on" : "alert-btn off";
+            var alertBtnText = groupOn ? "ON" : "OFF";
+
+            return '<tr onclick="selectSymbol(\'' + sym + '\', \'' + source + '\')" data-sym="' + sym + '">' +
+                '<td>' + rank + '</td>' +
+                '<td class="sym-col">' + sym + '</td>' +
+                '<td class="price-col">' + priceStr + '</td>' +
+                '<td class="' + changeClass + '">' + changeStr + '</td>' +
+                '<td style="color:#a78bfa">' + prevCloseStr + '</td>' +
+                '<td>' + rangeTime + ' IST</td>' +
+                '<td class="green">' + highStr + '</td>' +
+                '<td class="red">' + lowStr + '</td>' +
+                '<td>' + sizeStr + '</td>' +
+                '<td class="green">' + buyGapStr + '</td>' +
+                '<td class="red">' + sellGapStr + '</td>' +
+                '<td>' + buyHtml + '</td>' +
+                '<td>' + buyTimeStr + '</td>' +
+                '<td>' + sellHtml + '</td>' +
+                '<td>' + sellTimeStr + '</td>' +
+                '<td><span class="' + alertBtnClass + '" style="padding:3px 10px;font-size:11px;">' + alertBtnText + '</span></td>' +
+                '</tr>';
+        }
+
+        function changeTopCount(type, val) {
+            var n = parseInt(val) || 5;
+            if (n < 1) n = 1;
+            if (n > 50) n = 50;
+            if (type === "buy") topBuyCount = n;
+            else topSellCount = n;
+            renderTable();
+        }
+
+        function renderTopPanel() {
+            // compute gap % for all symbols
+            var rows = [];
+            for (var i = 0; i < SYMBOLS.length; i++) {
+                var sym = SYMBOLS[i];
+                var p = prices[sym] || {};
+                var rs = rangeSignals[sym] || {};
+                var prevCloseVal = p.close || 0;
+                var buyGapPct = 0;
+                var sellGapPct = 0;
+                if (prevCloseVal && rs.range_high) {
+                    buyGapPct = Math.abs(rs.range_high - prevCloseVal) / rs.range_high * 100;
+                }
+                if (prevCloseVal && rs.range_low) {
+                    sellGapPct = Math.abs(rs.range_low - prevCloseVal) / rs.range_low * 100;
+                }
+                rows.push({ sym: sym, buyGapPct: buyGapPct, sellGapPct: sellGapPct });
+            }
+
+            // top N buy gap
+            var buySorted = rows.slice().sort(function(a, b) { return b.buyGapPct - a.buyGapPct; });
+            var buyHtml = "";
+            for (var i = 0; i < Math.min(topBuyCount, buySorted.length); i++) {
+                var r = buySorted[i];
+                if (r.buyGapPct <= 0) break;
+                buyHtml += _buildFullRow(r.sym, i + 1, "top", "buyGap");
+            }
+            if (!buyHtml) buyHtml = '<tr><td colspan="16" style="color:#666;text-align:center;padding:8px;">--</td></tr>';
+            document.getElementById("topBuyTable").innerHTML = buyHtml;
+
+            // top N sell gap
+            var sellSorted = rows.slice().sort(function(a, b) { return b.sellGapPct - a.sellGapPct; });
+            var sellHtml = "";
+            for (var i = 0; i < Math.min(topSellCount, sellSorted.length); i++) {
+                var r = sellSorted[i];
+                if (r.sellGapPct <= 0) break;
+                sellHtml += _buildFullRow(r.sym, i + 1, "top", "sellGap");
+            }
+            if (!sellHtml) sellHtml = '<tr><td colspan="16" style="color:#666;text-align:center;padding:8px;">--</td></tr>';
+            document.getElementById("topSellTable").innerHTML = sellHtml;
+        }
+
+        function renderTable() {
+            var html = "";
+
+            for (var i = 0; i < SYMBOLS.length; i++) {
+                var sym = SYMBOLS[i];
+                var p = prices[sym] || {};
+                var rs = rangeSignals[sym] || {};
+                var isSelected = selectedSymbol === sym;
+
+                var priceStr = p.last_price ? formatPrice(p.last_price) : "--";
+                var changeStr = "--";
+                var changeClass = "";
+                if (p.change_percent !== undefined && p.change_percent !== 0) {
+                    var sign = p.change_percent >= 0 ? "+" : "";
+                    changeStr = sign + p.change_percent.toFixed(2) + "%";
+                    changeClass = p.change_percent > 0 ? "green" : p.change_percent < 0 ? "red" : "";
+                }
+
+                // range time is already in IST from Zerodha
+                var rangeTime = rs.range_time || "--";
+                var highStr = rs.range_high ? formatPrice(rs.range_high) : "--";
+                var lowStr = rs.range_low ? formatPrice(rs.range_low) : "--";
+                var sizeStr = rs.range_size ? formatPrice(rs.range_size) : "--";
+
+                // separate buy/sell columns
+                var buyHtml = rs.buy_signal
+                    ? '<span class="signal-buy">BUY BREAK</span>'
+                    : '<span class="signal-none">--</span>';
+                var buyTimeStr = rs.buy_signal ? (rs.buy_time || "--") : "--";
+
+                var sellHtml = rs.sell_signal
+                    ? '<span class="signal-sell">SELL BREAK</span>'
+                    : '<span class="signal-none">--</span>';
+                var sellTimeStr = rs.sell_signal ? (rs.sell_time || "--") : "--";
+
+                // previous close from tick data (ohlc.close = previous day close)
+                var prevCloseVal = p.close || 0;
+                var prevCloseStr = prevCloseVal ? formatPrice(prevCloseVal) : "--";
+                // buy gap = abs(range_high - prev_close), sell gap = abs(range_low - prev_close)
+                // buy gap % = (buy_gap / range_high) * 100, sell gap % = (sell_gap / range_low) * 100
+                var buyGapStr = "--";
+                var sellGapStr = "--";
+                if (prevCloseVal && rs.range_high) {
+                    var buyGapVal = Math.abs(rs.range_high - prevCloseVal);
+                    var buyGapPct = (buyGapVal / rs.range_high * 100).toFixed(2);
+                    buyGapStr = formatPrice(buyGapVal) + " (" + buyGapPct + "%)";
+                }
+                if (prevCloseVal && rs.range_low) {
+                    var sellGapVal = Math.abs(rs.range_low - prevCloseVal);
+                    var sellGapPct = (sellGapVal / rs.range_low * 100).toFixed(2);
+                    sellGapStr = formatPrice(sellGapVal) + " (" + sellGapPct + "%)";
+                }
+
+                var symAlertOn = symbolAlerts[sym] !== false;
+                var alertBtnClass = symAlertOn ? "alert-btn on" : "alert-btn off";
+                var alertBtnText = symAlertOn ? "ON" : "OFF";
+
+                html += '<tr onclick="selectSymbol(\'' + sym + '\')" data-sym="' + sym + '" class="' + (isSelected ? "selected" : "") + '">' +
+                    '<td class="symbol-col">' + sym + '</td>' +
+                    '<td class="price-col">' + priceStr + '</td>' +
+                    '<td class="' + changeClass + '">' + changeStr + '</td>' +
+                    '<td style="color:#a78bfa">' + prevCloseStr + '</td>' +
+                    '<td>' + rangeTime + ' IST</td>' +
+                    '<td class="green">' + highStr + '</td>' +
+                    '<td class="red">' + lowStr + '</td>' +
+                    '<td>' + sizeStr + '</td>' +
+                    '<td class="green">' + buyGapStr + '</td>' +
+                    '<td class="red">' + sellGapStr + '</td>' +
+                    '<td>' + buyHtml + '</td>' +
+                    '<td>' + buyTimeStr + '</td>' +
+                    '<td>' + sellHtml + '</td>' +
+                    '<td>' + sellTimeStr + '</td>' +
+                    '<td><button class="' + alertBtnClass + '" style="padding:3px 10px;font-size:11px;" onclick="event.stopPropagation();toggleSymbolAlert(\'' + sym + '\')">' + alertBtnText + '</button></td>' +
+                    '</tr>';
+            }
+
+            if (!html) {
+                html = '<tr><td colspan="15" class="loading-msg">No data</td></tr>';
+            }
+            // save chart panel to holder before any innerHTML rebuild
+            var chartPanel = document.getElementById("chartPanel");
+            var holder = document.getElementById("chartPanelHolder");
+            if (chartPanel && holder) holder.appendChild(chartPanel);
+
+            // remove old expand row
+            var oldExpand = document.getElementById("chartExpandRow");
+            if (oldExpand) oldExpand.remove();
+
+            document.getElementById("stockTable").innerHTML = html;
+            renderTopPanel();
+
+            // re-insert chart row if a symbol is selected
+            if (selectedSymbol) {
+                _insertChartRow(selectedSymbol);
+            }
+        }
+
+        function updateStats() {
+            var buy = 0, sell = 0, none = 0;
+            for (var sym in rangeSignals) {
+                var s = rangeSignals[sym];
+                if (s.buy_signal) buy++;
+                if (s.sell_signal) sell++;
+                if (!s.buy_signal && !s.sell_signal) none++;
+            }
+            document.getElementById("buyCount").textContent = buy;
+            document.getElementById("sellCount").textContent = sell;
+            document.getElementById("noneCount").textContent = none;
+        }
+
+        function updateRefreshTime() {
+            // show exact IST time
+            var now = new Date();
+            var istOffset = 5.5 * 60 * 60 * 1000;
+            var ist = new Date(now.getTime() + istOffset + (now.getTimezoneOffset() * 60 * 1000));
+            var h = String(ist.getHours()).padStart(2, "0");
+            var m = String(ist.getMinutes()).padStart(2, "0");
+            var s = String(ist.getSeconds()).padStart(2, "0");
+            document.getElementById("lastRefresh").textContent = "Live | " + h + ":" + m + ":" + s + " IST";
+        }
+
+        // chart
+        // track where click came from: "top" or "table"
+        var _chartSource = "table";
+
+        function selectSymbol(symbol, source) {
+            // if clicking same symbol, toggle off
+            if (selectedSymbol === symbol) {
+                closeChart();
+                return;
+            }
+            _chartSource = source || "table";
+            selectedSymbol = symbol;
+            renderTable();
+            loadChart(symbol);
+        }
+
+        function _insertChartRow(symbol) {
+            // save chart panel to holder before removing old expand row
+            var chartPanel = document.getElementById("chartPanel");
+            var holder = document.getElementById("chartPanelHolder");
+            if (chartPanel && holder) holder.appendChild(chartPanel);
+
+            // remove any existing chart row
+            var old = document.getElementById("chartExpandRow");
+            if (old) old.remove();
+
+            chartPanel = document.getElementById("chartPanel");
+            if (!chartPanel) return;
+
+            // find the target row in the correct table based on source
+            var targetRow = null;
+            var colCount = 15;
+            if (_chartSource === "top") {
+                // search top panel tables (they have 16 columns: # + 15)
+                colCount = 16;
+                var topTables = [document.getElementById("topBuyTable"), document.getElementById("topSellTable")];
+                for (var t = 0; t < topTables.length; t++) {
+                    if (!topTables[t]) continue;
+                    var tRows = topTables[t].getElementsByTagName("tr");
+                    for (var i = 0; i < tRows.length; i++) {
+                        if (tRows[i].getAttribute("data-sym") === symbol) {
+                            targetRow = tRows[i];
+                            break;
+                        }
+                    }
+                    if (targetRow) break;
+                }
+            } else {
+                // search main table
+                var tableBody = document.getElementById("stockTable");
+                var rows = tableBody.getElementsByTagName("tr");
+                for (var i = 0; i < rows.length; i++) {
+                    if (rows[i].getAttribute("data-sym") === symbol) {
+                        targetRow = rows[i];
+                        break;
+                    }
+                }
+            }
+            if (!targetRow) return;
+
+            // create expandable chart row below the target
+            var chartRow = document.createElement("tr");
+            chartRow.id = "chartExpandRow";
+            chartRow.className = "chart-expand-row";
+            var td = document.createElement("td");
+            td.colSpan = colCount;
+            td.style.padding = "8px";
+            td.appendChild(chartPanel);
+            chartRow.appendChild(td);
+
+            // insert after the target row
+            targetRow.parentNode.insertBefore(chartRow, targetRow.nextSibling);
+
+            // resize chart to fit container
+            setTimeout(function() {
+                if (chart) {
+                    var container = document.getElementById("chartArea");
+                    chart.applyOptions({ width: container.clientWidth });
+                }
+            }, 50);
+        }
+
+        function loadChart(symbol) {
+
+            document.getElementById("chartSymbol").textContent = symbol;
+            document.getElementById("chartInfo").textContent =
+                symbol + " | Range: " + selectedRange + " | Chart: " + selectedChartTF;
+
+            var url = "/api/stock-breakout/range-chart/" + symbol +
+                "?range_interval=" + selectedRange +
+                "&chart_interval=" + selectedChartTF;
+
+            fetch(url)
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.error) {
+                        showError("Chart: " + data.error);
+                        return;
+                    }
+                    renderChart(data);
+                })
+                .catch(function(err) {
+                    showError("Chart error: " + err.message);
+                });
+        }
+
+        function initChart() {
+            var container = document.getElementById("chartArea");
+
+            chart = LightweightCharts.createChart(container, {
+                width: container.clientWidth,
+                height: 450,
+                layout: {
+                    background: { color: "#1a1a2e" },
+                    textColor: "#888",
+                },
+                grid: {
+                    vertLines: { color: "#22223a" },
+                    horzLines: { color: "#22223a" },
+                },
+                crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+                rightPriceScale: { borderColor: "#2a2a4a" },
+                timeScale: {
+                    borderColor: "#2a2a4a",
+                    timeVisible: true,
+                    secondsVisible: false,
+                },
+            });
+
+            candleSeries = chart.addCandlestickSeries({
+                upColor: "#22c55e",
+                downColor: "#ef4444",
+                borderDownColor: "#ef4444",
+                borderUpColor: "#22c55e",
+                wickDownColor: "#ef4444",
+                wickUpColor: "#22c55e",
+            });
+
+            volumeSeries = chart.addHistogramSeries({
+                color: "#3a3a5c",
+                priceFormat: { type: "volume" },
+                priceScaleId: "",
+            });
+
+            volumeSeries.priceScale().applyOptions({
+                scaleMargins: { top: 0.85, bottom: 0 },
+            });
+
+            rangeHighSeries = chart.addLineSeries({
+                color: "rgba(34, 197, 94, 0.5)",
+                lineWidth: 1,
+                lineStyle: 2,
+                lastValueVisible: false,
+                priceLineVisible: false,
+                crosshairMarkerVisible: false,
+            });
+
+            rangeLowSeries = chart.addLineSeries({
+                color: "rgba(239, 68, 68, 0.5)",
+                lineWidth: 1,
+                lineStyle: 2,
+                lastValueVisible: false,
+                priceLineVisible: false,
+                crosshairMarkerVisible: false,
+            });
+
+            window.addEventListener("resize", function() {
+                if (chart) chart.applyOptions({ width: container.clientWidth });
+            });
+
+            // OHLC legend on crosshair hover
+            var ohlcLegend = document.getElementById("chartOHLCLegend");
+            chart.subscribeCrosshairMove(function(param) {
+                if (!param.time || !param.seriesData) {
+                    ohlcLegend.innerHTML = "";
+                    return;
+                }
+                var candle = param.seriesData.get(candleSeries);
+                if (!candle || candle.open === undefined) {
+                    ohlcLegend.innerHTML = "";
+                    return;
+                }
+                var colorClass = candle.close >= candle.open ? "ohlc-green" : "ohlc-red";
+                var vol = param.seriesData.get(volumeSeries);
+                var volStr = vol && vol.value ? vol.value.toLocaleString() : "--";
+                ohlcLegend.innerHTML =
+                    '<span class="ohlc-label">O </span><span class="' + colorClass + '">' + formatPrice(candle.open) + '</span>' +
+                    '  <span class="ohlc-label">H </span><span class="' + colorClass + '">' + formatPrice(candle.high) + '</span>' +
+                    '  <span class="ohlc-label">L </span><span class="' + colorClass + '">' + formatPrice(candle.low) + '</span>' +
+                    '  <span class="ohlc-label">C </span><span class="' + colorClass + '">' + formatPrice(candle.close) + '</span>' +
+                    '  <span class="ohlc-label">V </span><span style="color:#888">' + volStr + '</span>';
+            });
+        }
+
+        function renderChart(data) {
+            if (!chart) initChart();
+
+            var candles = data.chart_candles || [];
+            var ranges = data.ranges || [];
+
+            // Zerodha timestamps are IST but new Date() converts to UTC epoch
+            // lightweight-charts displays UTC, so add IST offset to show Indian time
+            var IST_OFFSET = 19800; // 5 hours 30 minutes in seconds
+            var candleData = [];
+            var volumeData = [];
+            for (var i = 0; i < candles.length; i++) {
+                var c = candles[i];
+                var ts = Math.floor(new Date(c.time).getTime() / 1000) + IST_OFFSET;
+                candleData.push({ time: ts, open: c.open, high: c.high, low: c.low, close: c.close });
+                volumeData.push({
+                    time: ts,
+                    value: c.volume,
+                    color: c.close >= c.open ? "rgba(34,197,94,0.3)" : "rgba(239,68,68,0.3)",
+                });
+            }
+
+            candleSeries.setData(candleData);
+            volumeSeries.setData(volumeData);
+
+            // draw fixed range high/low lines for the entire day
+            // only ONE range (first 15m candle 9:15-9:30), flat lines from start to end
+            var highData = [];
+            var lowData = [];
+
+            if (ranges.length > 0) {
+                var r = ranges[0];
+                // line starts at the range candle open (9:15)
+                var lineStart = Math.floor(new Date(r.range_start).getTime() / 1000) + IST_OFFSET;
+                // line extends to last chart candle
+                var lineEnd;
+                if (candles.length > 0) {
+                    lineEnd = Math.floor(new Date(candles[candles.length - 1].time).getTime() / 1000) + IST_OFFSET;
+                } else {
+                    lineEnd = lineStart + 21600;
+                }
+
+                highData.push({ time: lineStart, value: r.high });
+                highData.push({ time: lineEnd, value: r.high });
+                lowData.push({ time: lineStart, value: r.low });
+                lowData.push({ time: lineEnd, value: r.low });
+            }
+
+            rangeHighSeries.setData(highData);
+            rangeLowSeries.setData(lowData);
+
+            // add breakout markers (only one BUY and one SELL max for the whole day)
+            var markers = [];
+            if (ranges.length > 0) {
+                var r = ranges[0];
+                if (r.breakout_up_time) {
+                    var upTs = Math.floor(new Date(r.breakout_up_time).getTime() / 1000) + IST_OFFSET;
+                    markers.push({
+                        time: upTs,
+                        position: "aboveBar",
+                        color: "#22c55e",
+                        shape: "arrowUp",
+                        text: "BUY " + formatPrice(r.high),
+                    });
+                }
+                if (r.breakout_down_time) {
+                    var downTs = Math.floor(new Date(r.breakout_down_time).getTime() / 1000) + IST_OFFSET;
+                    markers.push({
+                        time: downTs,
+                        position: "belowBar",
+                        color: "#ef4444",
+                        shape: "arrowDown",
+                        text: "SELL " + formatPrice(r.low),
+                    });
+                }
+            }
+
+            markers.sort(function(a, b) { return a.time - b.time; });
+            candleSeries.setMarkers(markers);
+
+            chart.timeScale().fitContent();
+            chart.priceScale("right").applyOptions({ autoScale: true });
+
+            // update range info bar
+            if (ranges.length > 0) {
+                var latest = ranges[ranges.length - 1];
+                document.getElementById("chartRangeHigh").textContent = formatPrice(latest.high);
+                document.getElementById("chartRangeLow").textContent = formatPrice(latest.low);
+                document.getElementById("chartRangeSize").textContent = formatPrice(latest.high - latest.low);
+
+                var sigText = "No Break";
+                var rs = rangeSignals[selectedSymbol];
+                if (rs) {
+                    if (rs.buy_signal && rs.sell_signal) sigText = "BUY + SELL BREAK";
+                    else if (rs.buy_signal) sigText = "BUY BREAK";
+                    else if (rs.sell_signal) sigText = "SELL BREAK";
+                } else if (latest.signal === "both") {
+                    sigText = "BUY + SELL BREAK";
+                } else if (latest.signal === "buy") {
+                    sigText = "BUY BREAK";
+                } else if (latest.signal === "sell") {
+                    sigText = "SELL BREAK";
+                }
+                document.getElementById("chartRangeSignal").textContent = sigText;
+
+                // show gap values (range high/low vs previous day close)
+                var pc = latest.prev_close || 0;
+                document.getElementById("chartPrevClose").textContent = pc ? formatPrice(pc) : "--";
+                document.getElementById("chartBuyGap").textContent = latest.buy_gap != null ? formatPrice(latest.buy_gap) : "--";
+                document.getElementById("chartSellGap").textContent = latest.sell_gap != null ? formatPrice(latest.sell_gap) : "--";
+            }
+        }
+
+        function deduplicateByTime(arr) {
+            var map = {};
+            var result = [];
+            for (var i = 0; i < arr.length; i++) {
+                var key = arr[i].time;
+                if (map[key] !== undefined) {
+                    result[map[key]].value = arr[i].value;
+                } else {
+                    map[key] = result.length;
+                    result.push({ time: arr[i].time, value: arr[i].value });
+                }
+            }
+            result.sort(function(a, b) { return a.time - b.time; });
+            return result;
+        }
+
+        function autoFitChart() {
+            if (!chart) return;
+            chart.timeScale().fitContent();
+            chart.priceScale("right").applyOptions({ autoScale: true });
+        }
+
+        function closeChart() {
+            // move chart panel back to hidden holder
+            var holder = document.getElementById("chartPanelHolder");
+            var chartPanel = document.getElementById("chartPanel");
+            if (holder && chartPanel) holder.appendChild(chartPanel);
+
+            // remove the expand row
+            var old = document.getElementById("chartExpandRow");
+            if (old) old.remove();
+
+            selectedSymbol = null;
+            renderTable();
+        }
+
+        // toast alerts - max 3 visible at a time, auto-dismiss after 6 seconds
+        var MAX_VISIBLE_TOASTS = 3;
+        var _toastQueue = [];
+        var _visibleToasts = 0;
+
+        function showToast(symbol, signal) {
+            // queue the toast, then try to display
+            _toastQueue.push({symbol: symbol, signal: signal});
+            _drainToastQueue();
+        }
+
+        function _drainToastQueue() {
+            while (_toastQueue.length > 0 && _visibleToasts < MAX_VISIBLE_TOASTS) {
+                var item = _toastQueue.shift();
+                _displayToast(item.symbol, item.signal);
+            }
+            // if more queued, show a summary toast instead of piling up
+            if (_toastQueue.length > 0 && _visibleToasts >= MAX_VISIBLE_TOASTS) {
+                var remaining = _toastQueue.length;
+                _toastQueue = [];
+                _displaySummaryToast(remaining);
+            }
+        }
+
+        function _displayToast(symbol, signal) {
+            var container = document.getElementById("toastContainer");
+            var toast = document.createElement("div");
+            var sig = signal.signal || "buy";
+            var cssClass = sig === "buy" ? "toast-buy" : "toast-sell";
+            var direction = sig === "buy" ? "BUY BREAKOUT" : "SELL BREAKOUT";
+            var priceLevel = sig === "buy" ? signal.range_high : signal.range_low;
+
+            toast.className = "toast " + cssClass;
+            toast.innerHTML =
+                '<div class="toast-title">' + symbol + ' - ' + direction + '</div>' +
+                '<div class="toast-detail">' +
+                    'Price broke ' + formatPrice(priceLevel) +
+                    ' at ' + (signal.signal_time || '--') + ' IST' +
+                    ' (Range: ' + selectedRange + ')' +
+                '</div>';
+
+            container.appendChild(toast);
+            _visibleToasts++;
+
+            setTimeout(function() {
+                toast.classList.add("toast-fade");
+                setTimeout(function() {
+                    if (toast.parentNode) toast.parentNode.removeChild(toast);
+                    _visibleToasts--;
+                    _drainToastQueue();
+                }, 300);
+            }, 6000);
+        }
+
+        function _displaySummaryToast(count) {
+            var container = document.getElementById("toastContainer");
+            var existing = container.querySelector(".toast-summary");
+            if (existing) {
+                // update existing summary
+                var num = parseInt(existing.getAttribute("data-count") || "0") + count;
+                existing.setAttribute("data-count", num);
+                existing.querySelector(".toast-title").textContent = "+" + num + " more breakouts";
+                existing.querySelector(".toast-detail").textContent = "Check Alert Log for full list";
+                return;
+            }
+            var toast = document.createElement("div");
+            toast.className = "toast toast-summary";
+            toast.setAttribute("data-count", count);
+            toast.style.background = "rgba(99,102,241,0.95)";
+            toast.style.borderColor = "#6366f1";
+            toast.innerHTML =
+                '<div class="toast-title">+' + count + ' more breakouts</div>' +
+                '<div class="toast-detail">Check Alert Log for full list</div>';
+            container.appendChild(toast);
+
+            setTimeout(function() {
+                toast.classList.add("toast-fade");
+                setTimeout(function() {
+                    if (toast.parentNode) toast.parentNode.removeChild(toast);
+                }, 300);
+            }, 8000);
+        }
+
+        // helpers
+        function formatPrice(n) {
+            if (n === undefined || n === null) return "--";
+            // stock prices: always 2 decimal places
+            return Number(n).toLocaleString("en-IN", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        }
+
+        function showError(msg) {
+            var el = document.getElementById("errorMsg");
+            el.textContent = msg;
+            el.style.display = "block";
+        }
+
+        function hideError() {
+            document.getElementById("errorMsg").style.display = "none";
+        }
+
+        // full engine reset - clears all states, re-loads ranges, fresh start
+        function resetEngine() {
+            if (!confirm("Reset engine? This clears all breakout states and alert log, then re-loads everything from scratch.")) return;
+            // show loading overlay immediately
+            showLoadingOverlay();
+            // reset frontend state
+            previousSignals = {};
+            alertedToday = {};
+            isFirstLoad = true;
+            rangeSignals = {};
+            _toastQueue = [];
+            _visibleToasts = 0;
+            document.getElementById("toastContainer").innerHTML = "";
+            // trigger backend reset (runs in background, loading overlay polls progress)
+            fetch("/api/stock-breakout/reset", {method: "POST"})
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    fetchLiveData();
+                    refreshLogBadge();
+                })
+                .catch(function(err) {
+                    hideLoadingOverlay();
+                    showError("Reset failed: " + err.message);
+                });
+        }
+
+        // alert toggle
+        function toggleAlerts() {
+            alertsEnabled = !alertsEnabled;
+            var btn = document.getElementById("alertToggle");
+            if (alertsEnabled) {
+                btn.textContent = "Alerts: ON";
+                btn.className = "alert-btn on";
+            } else {
+                btn.textContent = "Alerts: OFF";
+                btn.className = "alert-btn off";
+            }
+        }
+
+        // per-symbol alert toggle
+        function toggleSymbolAlert(sym) {
+            var newState = symbolAlerts[sym] === false ? true : false;
+            symbolAlerts[sym] = newState;
+            fetch("/api/stock-breakout/symbol-alert?symbol=" + sym + "&enabled=" + newState, {method: "POST"})
+                .catch(function() {});
+            renderTable();
+        }
+
+        // group alert state: tracks ON/OFF for each group heading
+        var _groupAlertState = { buyGap: true, sellGap: true, all: true };
+
+        function _getTopSyms(tableId) {
+            var syms = [];
+            var rows = document.getElementById(tableId).getElementsByTagName("tr");
+            for (var i = 0; i < rows.length; i++) {
+                var s = rows[i].getAttribute("data-sym");
+                if (s) syms.push(s);
+            }
+            return syms;
+        }
+
+        function toggleGroupAlert(group) {
+            _groupAlertState[group] = !_groupAlertState[group];
+
+            // recompute the actual backend alert for every symbol
+            // a symbol is ON if ANY group it belongs to has its heading ON
+            var buyGapSyms = _getTopSyms("topBuyTable");
+            var sellGapSyms = _getTopSyms("topSellTable");
+
+            // build lookup sets
+            var inBuyGap = {};
+            for (var i = 0; i < buyGapSyms.length; i++) inBuyGap[buyGapSyms[i]] = true;
+            var inSellGap = {};
+            for (var i = 0; i < sellGapSyms.length; i++) inSellGap[sellGapSyms[i]] = true;
+
+            for (var i = 0; i < SYMBOLS.length; i++) {
+                var sym = SYMBOLS[i];
+                var shouldBeOn = false;
+                var inBuy = inBuyGap[sym] || false;
+                var inSell = inSellGap[sym] || false;
+
+                // priority: top panel OFF = mute (overrides ALL SYMBOLS)
+                // step 1: if symbol is in a top panel that's OFF, it's muted
+                var muted = false;
+                if (inBuy && !_groupAlertState.buyGap) muted = true;
+                if (inSell && !_groupAlertState.sellGap) muted = true;
+
+                if (!muted) {
+                    // step 2: ON if ALL SYMBOLS is ON
+                    if (_groupAlertState.all) shouldBeOn = true;
+                    // step 3: ON if in a top panel that's ON (when ALL is OFF)
+                    if (!shouldBeOn && inBuy && _groupAlertState.buyGap) shouldBeOn = true;
+                    if (!shouldBeOn && inSell && _groupAlertState.sellGap) shouldBeOn = true;
+                }
+
+                if (symbolAlerts[sym] !== shouldBeOn) {
+                    symbolAlerts[sym] = shouldBeOn;
+                    fetch("/api/stock-breakout/symbol-alert?symbol=" + sym + "&enabled=" + shouldBeOn, {method: "POST"})
+                        .catch(function() {});
+                }
+            }
+
+            _updateGroupAlertBtns();
+            renderTable();
+        }
+
+        function _updateGroupAlertBtns() {
+            var groups = ["buyGap", "sellGap", "all"];
+            var btnIds = ["buyGapAlertBtn", "sellGapAlertBtn", "allSymAlertBtn"];
+            for (var i = 0; i < groups.length; i++) {
+                var btn = document.getElementById(btnIds[i]);
+                if (!btn) continue;
+                if (_groupAlertState[groups[i]]) {
+                    btn.className = "alert-btn on";
+                    btn.textContent = "ON";
+                } else {
+                    btn.className = "alert-btn off";
+                    btn.textContent = "OFF";
+                }
+            }
+        }
+
+        function loadSymbolAlerts() {
+            fetch("/api/stock-breakout/symbol-alerts")
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    for (var sym in data) {
+                        symbolAlerts[sym] = data[sym];
+                    }
+                    renderTable();
+                })
+                .catch(function() {});
+        }
+
+        // telegram functions
+        function checkTelegramStatus() {
+            fetch("/api/stock-breakout/telegram/status")
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    telegramEnabled = data.enabled && data.configured;
+                    updateTelegramBadge();
+                    // pre-fill chat ID if available
+                    if (data.chat_id) {
+                        document.getElementById("tgChatId").value = data.chat_id;
+                    }
+                })
+                .catch(function() {});
+        }
+
+        function updateTelegramBadge() {
+            var badge = document.getElementById("tgStatus");
+            if (telegramEnabled) {
+                badge.textContent = "ON";
+                badge.className = "tg-status connected";
+            } else {
+                badge.textContent = "OFF";
+                badge.className = "tg-status disconnected";
+            }
+        }
+
+        // API Config modal
+        function openApiConfigModal() {
+            document.getElementById("apiConfigModal").classList.add("active");
+            document.getElementById("apiMsg").textContent = "";
+            document.getElementById("apiMsg").className = "modal-msg";
+        }
+
+        function closeApiConfigModal() {
+            document.getElementById("apiConfigModal").classList.remove("active");
+        }
+
+        function saveApiConfig() {
+            var apiKey = document.getElementById("apiKeyInput").value.trim();
+            var apiSecret = document.getElementById("apiSecretInput").value.trim();
+            var msgEl = document.getElementById("apiMsg");
+
+            if (!apiKey || !apiSecret) {
+                msgEl.textContent = "Both API Key and Secret are required.";
+                msgEl.className = "modal-msg error";
+                msgEl.style.display = "block";
+                return;
+            }
+
+            msgEl.textContent = "Saving credentials...";
+            msgEl.className = "modal-msg";
+            msgEl.style.display = "block";
+
+            fetch("/auth/set-credentials", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ api_key: apiKey, api_secret: apiSecret })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.status === "success") {
+                    msgEl.textContent = "Saved! Redirecting to Zerodha login...";
+                    msgEl.className = "modal-msg success";
+                    msgEl.style.display = "block";
+                    setTimeout(function() {
+                        window.location.href = data.login_url;
+                    }, 1000);
+                } else {
+                    msgEl.textContent = data.detail || "Failed to save.";
+                    msgEl.className = "modal-msg error";
+                    msgEl.style.display = "block";
+                }
+            })
+            .catch(function(err) {
+                msgEl.textContent = "Error: " + err.message;
+                msgEl.className = "modal-msg error";
+                msgEl.style.display = "block";
+            });
+        }
+
+        function openTelegramModal() {
+            document.getElementById("telegramModal").classList.add("active");
+            hideTgMsg();
+        }
+
+        function closeTelegramModal() {
+            document.getElementById("telegramModal").classList.remove("active");
+        }
+
+        function saveTelegram() {
+            var token = document.getElementById("tgBotToken").value.trim();
+            var chatId = document.getElementById("tgChatId").value.trim();
+            if (!token || !chatId) {
+                showTgMsg("Both Bot Token and Chat ID are required", "error");
+                return;
+            }
+
+            fetch("/api/stock-breakout/telegram/config", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({bot_token: token, chat_id: chatId})
+            })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.status === "configured") {
+                        telegramEnabled = true;
+                        updateTelegramBadge();
+                        showTgMsg("Telegram configured and enabled!", "success");
+                    } else {
+                        showTgMsg("Configuration failed", "error");
+                    }
+                })
+                .catch(function(err) { showTgMsg("Error: " + err.message, "error"); });
+        }
+
+        function testTelegram() {
+            hideTgMsg();
+            fetch("/api/stock-breakout/telegram/test", {method: "POST"})
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.status === "sent") {
+                        showTgMsg("Test message sent! Check your Telegram.", "success");
+                    } else {
+                        showTgMsg(data.detail || "Failed to send test message", "error");
+                    }
+                })
+                .catch(function(err) { showTgMsg("Error: " + err.message, "error"); });
+        }
+
+        function showTgMsg(text, type) {
+            var el = document.getElementById("tgMsg");
+            el.textContent = text;
+            el.className = "modal-msg " + type;
+        }
+
+        function hideTgMsg() {
+            var el = document.getElementById("tgMsg");
+            el.className = "modal-msg";
+            el.textContent = "";
+        }
+
+        // alert log
+        function refreshLogBadge() {
+            fetch("/api/stock-breakout/alert-log")
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    updateLogBadge((data.alerts || []).length);
+                })
+                .catch(function() {});
+        }
+
+        function openAlertLog() {
+            document.getElementById("alertLogModal").classList.add("active");
+            fetchAlertLog();
+        }
+
+        function closeAlertLog() {
+            document.getElementById("alertLogModal").classList.remove("active");
+        }
+
+        function fetchAlertLog() {
+            fetch("/api/stock-breakout/alert-log")
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var alerts = data.alerts || [];
+                    updateLogBadge(alerts.length);
+                    document.getElementById("logTotal").textContent = alerts.length + " alerts";
+                    var body = document.getElementById("alertLogBody");
+                    if (alerts.length === 0) {
+                        body.innerHTML = '<tr><td colspan="7" class="log-empty">No alerts yet</td></tr>';
+                        return;
+                    }
+                    var html = "";
+                    for (var i = 0; i < alerts.length; i++) {
+                        var a = alerts[i];
+                        var sigClass = a.signal === "buy" ? "log-buy" : "log-sell";
+                        var sigText = a.signal === "buy" ? "BUY" : "SELL";
+                        html += "<tr>" +
+                            "<td>" + (a.timestamp || a.signal_time) + "</td>" +
+                            "<td><b>" + a.symbol + "</b></td>" +
+                            '<td class="' + sigClass + '">' + sigText + "</td>" +
+                            "<td>" + formatPrice(a.price) + "</td>" +
+                            '<td class="green">' + formatPrice(a.range_high) + "</td>" +
+                            '<td class="red">' + formatPrice(a.range_low) + "</td>" +
+                            "<td>" + a.interval + "</td>" +
+                            "</tr>";
+                    }
+                    body.innerHTML = html;
+                })
+                .catch(function() {});
+        }
+
+        function clearAlertLog() {
+            fetch("/api/stock-breakout/alert-log", {method: "DELETE"})
+                .then(function() {
+                    document.getElementById("alertLogBody").innerHTML = '<tr><td colspan="7" class="log-empty">No alerts yet</td></tr>';
+                    document.getElementById("logTotal").textContent = "0 alerts";
+                    updateLogBadge(0);
+                })
+                .catch(function() {});
+        }
+
+        function updateLogBadge(count) {
+            var badge = document.getElementById("logCount");
+            if (count > 0) {
+                badge.textContent = count;
+                badge.style.display = "inline";
+            } else {
+                badge.style.display = "none";
+            }
+        }
+
+        // ============================================================
+        // watchlist manager modal
+        // ============================================================
+        function openWatchlistModal() {
+            document.getElementById("watchlistModal").classList.add("active");
+            document.getElementById("wlSearch").value = "";
+            hideWlMsg();
+
+            // initialize temp selection from current watchlist
+            wlTempSelected = {};
+            for (var i = 0; i < SYMBOLS.length; i++) {
+                wlTempSelected[SYMBOLS[i]] = true;
+            }
+
+            // load all F&O symbols if not loaded yet
+            if (allFOSymbols.length === 0) {
+                fetch("/api/stock-breakout/all-symbols")
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        allFOSymbols = data.symbols || [];
+                        renderWatchlistModal();
+                    })
+                    .catch(function() {
+                        // fallback: just show current watchlist
+                        allFOSymbols = SYMBOLS.slice();
+                        renderWatchlistModal();
+                    });
+            } else {
+                renderWatchlistModal();
+            }
+        }
+
+        function closeWatchlistModal() {
+            document.getElementById("watchlistModal").classList.remove("active");
+        }
+
+        function renderWatchlistModal() {
+            var search = document.getElementById("wlSearch").value.toUpperCase().trim();
+            var list = document.getElementById("wlList");
+
+            var filtered = allFOSymbols;
+            if (search) {
+                filtered = allFOSymbols.filter(function(s) {
+                    return s.toUpperCase().indexOf(search) !== -1;
+                });
+            }
+
+            // sort: selected first, then alphabetical
+            filtered.sort(function(a, b) {
+                var aChecked = wlTempSelected[a] ? 0 : 1;
+                var bChecked = wlTempSelected[b] ? 0 : 1;
+                if (aChecked !== bChecked) return aChecked - bChecked;
+                return a.localeCompare(b);
+            });
+
+            var html = "";
+            for (var i = 0; i < filtered.length; i++) {
+                var sym = filtered[i];
+                var checked = wlTempSelected[sym] ? "checked" : "";
+                var itemClass = wlTempSelected[sym] ? "wl-item checked" : "wl-item";
+                html += '<div class="' + itemClass + '" onclick="toggleWlItem(\'' + sym + '\')">' +
+                    '<input type="checkbox" ' + checked + ' onclick="event.stopPropagation();toggleWlItem(\'' + sym + '\')">' +
+                    '<label>' + sym + '</label>' +
+                    '</div>';
+            }
+
+            list.innerHTML = html;
+            updateWlCount();
+        }
+
+        function toggleWlItem(sym) {
+            if (wlTempSelected[sym]) {
+                delete wlTempSelected[sym];
+            } else {
+                // check max limit
+                var count = Object.keys(wlTempSelected).length;
+                if (count >= 50) {
+                    showWlMsg("Maximum 50 symbols allowed", "error");
+                    return;
+                }
+                wlTempSelected[sym] = true;
+            }
+            renderWatchlistModal();
+        }
+
+        function updateWlCount() {
+            var count = Object.keys(wlTempSelected).length;
+            document.getElementById("wlSelectedCount").textContent = count;
+        }
+
+        function filterWatchlistModal() {
+            renderWatchlistModal();
+        }
+
+        function saveWatchlist() {
+            var selected = Object.keys(wlTempSelected);
+            if (selected.length === 0) {
+                showWlMsg("Select at least 1 symbol", "error");
+                return;
+            }
+
+            fetch("/api/stock-breakout/watchlist", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({symbols: selected})
+            })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    SYMBOLS = data.symbols || selected;
+                    // reset alerts for new watchlist
+                    symbolAlerts = {};
+                    for (var i = 0; i < SYMBOLS.length; i++) {
+                        symbolAlerts[SYMBOLS[i]] = true;
+                    }
+                    document.getElementById("wlCount").textContent = SYMBOLS.length;
+                    document.getElementById("totalCount").textContent = SYMBOLS.length;
+                    // reset signals
+                    previousSignals = {};
+                    alertedToday = {};
+                    isFirstLoad = true;
+                    rangeSignals = {};
+                    prices = {};
+                    closeWatchlistModal();
+                    fetchLiveData();
+                    loadSymbolAlerts();
+                })
+                .catch(function(err) { showWlMsg("Error: " + err.message, "error"); });
+        }
+
+        function showWlMsg(text, type) {
+            var el = document.getElementById("wlMsg");
+            el.textContent = text;
+            el.className = "modal-msg " + type;
+        }
+
+        function hideWlMsg() {
+            var el = document.getElementById("wlMsg");
+            el.className = "modal-msg";
+            el.textContent = "";
+        }
+
+        // close modals on overlay click
+        document.getElementById("apiConfigModal").addEventListener("click", function(e) {
+            if (e.target === this) closeApiConfigModal();
+        });
+        document.getElementById("telegramModal").addEventListener("click", function(e) {
+            if (e.target === this) closeTelegramModal();
+        });
+        document.getElementById("alertLogModal").addEventListener("click", function(e) {
+            if (e.target === this) closeAlertLog();
+        });
+        document.getElementById("watchlistModal").addEventListener("click", function(e) {
+            if (e.target === this) closeWatchlistModal();
+        });
+    </script>
+</body>
+</html>

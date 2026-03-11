@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Range Breakout Scanner - Setup</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f1a;
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            padding: 20px;
+        }
+
+        .card {
+            background: #1a1a2e;
+            border: 1px solid #2a2a4a;
+            border-radius: 12px;
+            padding: 36px 32px;
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .logo h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 6px;
+        }
+
+        .logo p {
+            font-size: 14px;
+            color: #888;
+        }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            background: #12122a;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            font-size: 13px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ef4444;
+        }
+
+        .status-dot.connected {
+            background: #22c55e;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #aaa;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 14px;
+            background: #12122a;
+            border: 1px solid #2a2a4a;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 15px;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus {
+            border-color: #6366f1;
+        }
+
+        .form-group input::placeholder {
+            color: #555;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #6366f1;
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            background: #5558e6;
+        }
+
+        .btn-primary:disabled {
+            background: #3a3a5c;
+            color: #666;
+            cursor: not-allowed;
+        }
+
+        .btn-success {
+            background: #22c55e;
+            color: #fff;
+            margin-top: 12px;
+        }
+
+        .btn-success:hover {
+            background: #1daa52;
+        }
+
+        .message {
+            margin-top: 16px;
+            padding: 12px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            display: none;
+        }
+
+        .message.error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #f87171;
+            display: block;
+        }
+
+        .message.success {
+            background: rgba(34, 197, 94, 0.15);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            color: #4ade80;
+            display: block;
+        }
+
+        .message.info {
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            color: #a5b4fc;
+            display: block;
+        }
+
+        .divider {
+            height: 1px;
+            background: #2a2a4a;
+            margin: 24px 0;
+        }
+
+        .steps {
+            font-size: 13px;
+            color: #888;
+            line-height: 1.8;
+        }
+
+        .steps strong {
+            color: #aaa;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #6366f1;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="logo">
+                <h1>Stock Range Breakout Scanner</h1>
+                <p>Real-time F&O Range Breakout Detection</p>
+            </div>
+
+            <div class="status-bar">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Checking status...</span>
+            </div>
+
+            <!-- Step 1: Enter API credentials -->
+            <div id="credentialsForm">
+                <div class="form-group">
+                    <label>Kite API Key</label>
+                    <input
+                        type="text"
+                        id="apiKey"
+                        placeholder="Enter your Kite API key"
+                        value="01r4pvhwdfpcghnf"
+                        autocomplete="off"
+                    >
+                </div>
+                <div class="form-group">
+                    <label>Kite API Secret</label>
+                    <input
+                        type="password"
+                        id="apiSecret"
+                        placeholder="Enter your Kite API secret"
+                        value="h6gmgxbi8isx5h74zymypcpw3w6w3y7o"
+                        autocomplete="off"
+                    >
+                </div>
+                <button class="btn btn-primary" id="saveBtn" onclick="saveCredentials()">
+                    Save & Login with Zerodha
+                </button>
+            </div>
+
+            <!-- Shown after auth is complete -->
+            <div id="connectedPanel" style="display:none;">
+                <button class="btn btn-success" onclick="window.location.href='/range-breakout'">
+                    Open Range Breakout Scanner
+                </button>
+            </div>
+
+            <div id="message" class="message"></div>
+
+            <div class="divider"></div>
+
+            <div class="steps">
+                <strong>How it works:</strong><br>
+                1. Enter your Kite API Key & Secret<br>
+                2. You'll be redirected to Zerodha to login<br>
+                3. After login, ticker auto-starts streaming ~200 F&O stocks<br>
+                4. Range breakout scanner starts detecting signals
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // check auth status on page load
+        window.addEventListener("load", checkStatus);
+
+        function checkStatus() {
+            fetch("/auth/status")
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var dot = document.getElementById("statusDot");
+                    var text = document.getElementById("statusText");
+                    if (data.ticker_connected) {
+                        dot.classList.add("connected");
+                        text.textContent = "Ticker connected - streaming live data";
+                        showConnectedPanel();
+                    } else if (data.authenticated) {
+                        dot.classList.add("connected");
+                        text.textContent = "Authenticated - ticker starting...";
+                        showConnectedPanel();
+                    } else {
+                        text.textContent = "Not connected - enter credentials below";
+                    }
+                })
+                .catch(function() {
+                    document.getElementById("statusText").textContent = "Server unreachable";
+                });
+        }
+
+        function showConnectedPanel() {
+            document.getElementById("credentialsForm").style.display = "none";
+            document.getElementById("connectedPanel").style.display = "block";
+        }
+
+        function showMessage(text, type) {
+            var el = document.getElementById("message");
+            el.className = "message " + type;
+            el.textContent = text;
+        }
+
+        function saveCredentials() {
+            var apiKey = document.getElementById("apiKey").value.trim();
+            var apiSecret = document.getElementById("apiSecret").value.trim();
+
+            if (!apiKey || !apiSecret) {
+                showMessage("Please enter both API Key and API Secret.", "error");
+                return;
+            }
+
+            var btn = document.getElementById("saveBtn");
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span>Saving...';
+
+            fetch("/auth/set-credentials", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    api_key: apiKey,
+                    api_secret: apiSecret
+                })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.status === "success") {
+                    showMessage("Credentials saved! Redirecting to Zerodha login...", "success");
+                    // redirect to Zerodha login after short delay
+                    setTimeout(function() {
+                        window.location.href = data.login_url;
+                    }, 1000);
+                } else {
+                    showMessage(data.detail || "Failed to save credentials.", "error");
+                    btn.disabled = false;
+                    btn.textContent = "Save & Login with Zerodha";
+                }
+            })
+            .catch(function(err) {
+                showMessage("Error: " + err.message, "error");
+                btn.disabled = false;
+                btn.textContent = "Save & Login with Zerodha";
+            });
+        }
+
+        function openScanner() {
+            window.location.href = "/range-breakout";
+        }
+
+        // allow Enter key to submit
+        document.addEventListener("keydown", function(e) {
+            if (e.key === "Enter") {
+                var form = document.getElementById("credentialsForm");
+                if (form.style.display !== "none") {
+                    saveCredentials();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
